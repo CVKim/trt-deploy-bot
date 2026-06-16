@@ -1,0 +1,43 @@
+image: atlassian/default-image:4
+
+aliases:
+  - &set-image-name-tag |-
+      SERVICE_NAME=trt-burner
+      PRODUCT_NAME=aivops
+      IMAGE_NAME="${HARBOR_REGISTRY}/${PRODUCT_NAME}/${SERVICE_NAME}"
+
+definitions:
+  steps:
+    - step: &create-release
+        name: Create Release
+        runs-on:
+          - self.hosted
+          - linux
+        script:
+          - *set-image-name-tag
+          - |-
+              : "${VERSION:?VERSION is required}"
+              : "${IMAGE_TAG:?IMAGE_TAG is required}"
+
+              curl -X 'POST' --fail-with-body \
+                "${OPS_BOT_ENDPOINT}/api/v1/services/${SERVICE_NAME}/releases/" \
+                -H 'accept: application/json' \
+                -H 'Content-Type: application/json' \
+                -H "Authorization: Token ${OPS_BOT_TOKEN}" \
+                -d @<(cat <<EOF
+              {
+                "image_tag": "${IMAGE_TAG}",
+                "tag": "${VERSION}"
+              }
+              EOF
+              )
+
+pipelines:
+  custom:
+    create-release:
+      - variables:
+          - name: VERSION
+            description: "릴리즈 버전(Ops-bot tag 값)"
+          - name: IMAGE_TAG
+            description: "Harbor 이미지 태그(예: 10.8.0.43_cuda.12.2.0_ubuntu22.04)"
+      - step: *create-release
